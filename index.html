@@ -1,0 +1,535 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Seed draft</title>
+<meta name="claude:search" content="Pokémon random draft tool for two players. Enter a shared seed to get the same 7 sets of 3 Pokémon and 7 sets of 3 abilities on both screens, pick one from each set, assign the abilities to your Pokémon in any order and copy the team in Showdown format. Also called an ability draft or random battle draft.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one workbench. Left column is the main feature: your 7 Pokémon sets and 7 ability sets as card rows.
+   Right column: your team (assign abilities) above the other player's options. Stacks under 960px. */
+:root {
+  --bg: #F2F4F8;
+  --surface: #FFFFFF;
+  --surface-2: #F6F7FB;
+  --ink: #12151C;
+  --muted: #586072;
+  --line: #DCE0E9;
+  --accent: #2D4BF0;
+  --accent-soft: #E3E8FF;
+  --on-accent: #FFFFFF;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --r-panel: 20px;
+  --p-panel: 12px;
+  --r-card: calc(var(--r-panel) - var(--p-panel));
+  --r-inner: calc(var(--r-card) - 3px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D0F15; --surface: #161A23; --surface-2: #1C212C; --ink: #ECEFF6; --muted: #9AA2B5;
+    --line: #2B3140; --accent: #8C9BFF; --accent-soft: #232A4D; --on-accent: #0D0F15; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D0F15; --surface: #161A23; --surface-2: #1C212C; --ink: #ECEFF6; --muted: #9AA2B5;
+  --line: #2B3140; --accent: #8C9BFF; --accent-soft: #232A4D; --on-accent: #0D0F15; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 15px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 28px; line-height: 1.1; }
+h2 { font-size: 18px; line-height: 1.2; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--p-panel); }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 4px 12px; }
+.count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count b { color: var(--ink); font-weight: 600; }
+
+/* controls */
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.lbl { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+input[type=text] {
+  height: 40px; width: 100%; padding: 0 12px; background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-card); font: 500 14px var(--font-mono);
+}
+.btn {
+  height: 40px; padding: 0 14px; border-radius: var(--r-card); border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: 600 14px var(--font-body);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  transition: transform .08s ease, border-color .15s ease, background-color .15s ease;
+}
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 0 22px; }
+.btn.primary:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.08); }
+.btn.icon { width: 40px; padding: 0; }
+.btn.sm { height: 32px; padding: 0 10px; font-size: 13px; }
+.sprite { position: absolute; }
+.seg { display: inline-flex; padding: 3px; gap: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-card); position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { height: 32px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: var(--r-inner); font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.seg input:checked + label { background: var(--accent); color: var(--on-accent); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { margin: 10px 4px 2px; font-size: 13px; color: var(--muted); }
+
+/* workbench */
+.workbench { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.board { display: flex; flex-direction: column; gap: 10px; }
+.board + .board-title { margin-top: 20px; }
+.set { display: flex; gap: 8px; align-items: stretch; }
+.set-n { width: 16px; flex: none; padding-top: 11px; text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.opts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.card {
+  position: relative; min-width: 0; text-align: left; color: inherit; font: inherit;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-card); cursor: pointer;
+  transition: transform .08s ease, border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.card:hover:not(:disabled) { border-color: var(--muted); }
+.card:active:not(:disabled) { transform: scale(0.98); }
+.card:disabled { cursor: default; color: var(--ink); }
+.card:disabled[aria-pressed="false"] { opacity: .5; }
+.card[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.name { font-weight: 600; font-size: 14px; line-height: 1.25; padding-right: 20px; overflow-wrap: anywhere; }
+.types { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--muted); }
+.ty { display: inline-flex; align-items: center; gap: 5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.bst { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.desc { font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.tick { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: none; align-items: center; justify-content: center; }
+.tick .ic { width: 12px; height: 12px; stroke-width: 2.25; }
+.skip-btn { grid-column: 1 / -1; justify-self: start; height: 32px; padding: 0 12px; border-radius: var(--r-card); border: 1px solid var(--line); background: transparent; color: var(--muted); font: 600 13px var(--font-body); cursor: pointer; }
+.skip-btn:hover { color: var(--ink); border-color: var(--muted); }
+.skip-tag { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.card[aria-pressed="true"] .tick { display: flex; animation: pop .18s ease-out; }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* sprites */
+@media (max-width: 560px) { .card .name { padding-right: 0; font-size: 12.5px; } .opts.mon .card { padding: 8px 5px; } }
+.art { display: flex; align-items: flex-end; justify-content: center; height: 84px; }
+.spr { max-width: 100%; max-height: 84px; image-rendering: pixelated; }
+.mini { width: 40px; height: 40px; flex: none; object-fit: contain; image-rendering: pixelated; }
+.shiny-tag { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: #FFE38A; color: #5A4300; }
+.t-mon { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.t-art { display: flex; width: 40px; height: 40px; flex: none; }
+.onames.mons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.onames .omon { display: flex; flex-direction: column; align-items: center; text-align: center; overflow-wrap: anywhere; font-size: 12.5px; }
+.onames.mons span + span::before { content: none; }
+
+.opp-btn { width: 100%; }
+
+/* picks hidden (streaming) */
+.masked .card[aria-pressed="true"] { background: var(--surface-2); border-color: var(--line); box-shadow: none; }
+.masked .card[aria-pressed="true"] .tick { display: none; }
+.masked .team-rows { filter: blur(7px); }
+.masked .card:disabled[aria-pressed="true"] { opacity: .5; }
+
+/* loading + reveal */
+.skel { min-height: 170px; border-radius: var(--r-card); background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%); background-size: 300% 100%; animation: shimmer 1.2s linear infinite; }
+.skel-line { height: 18px; border-radius: 6px; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.in { animation: rise .3s ease-out both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* team */
+.status { margin: 0; padding: 0 4px 10px; font-size: 13px; color: var(--muted); }
+.team-rows { display: flex; flex-direction: column; }
+.trow { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.1fr); gap: 4px 10px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); }
+.trow:first-child { border-top: 0; }
+.trow .set-n { padding-top: 0; }
+.t-name { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.trow.empty .t-name { color: var(--muted); font-weight: 400; }
+.t-types { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: 2px; }
+select {
+  width: 100%; min-width: 0; height: 36px; padding: 0 8px; border-radius: var(--r-card);
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 13px var(--font-body);
+}
+select:disabled { opacity: .5; }
+.team-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 4px 4px; }
+.team-actions .btn { flex: 1 1 140px; }
+.export { width: 100%; margin: 8px 0 0; min-height: 120px; padding: 10px; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 12px/1.5 var(--font-mono); resize: vertical; }
+
+/* opponent */
+.opp-group + .opp-group { margin-top: 16px; }
+.opp-sub { margin: 0 4px 8px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.oline { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; padding: 5px 4px; font-size: 13.5px; }
+.oline .set-n { padding-top: 0; }
+.onames { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.onames span { font-weight: 500; position: relative; }
+.onames span + span::before { content: ""; position: absolute; left: -8px; top: 0.35em; bottom: 0.35em; width: 1px; background: var(--line); }
+
+.foot { color: var(--muted); font-size: 12.5px; padding: 0 4px; }
+.foot .mono { font-family: var(--font-mono); font-size: 12px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: var(--r-card); font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; z-index: 20; max-width: calc(100vw - 32px); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 960px) { .workbench { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  h1 { font-size: 24px; }
+  .opts.abil { grid-template-columns: minmax(0, 1fr); }
+  .trow { grid-template-columns: 16px minmax(0, 1fr); }
+  .trow select { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .in, .tick, .skel { animation: none !important; }
+  .btn, .card, .toast { transition: none; }
+}
+</style>
+
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7"/><path d="M12.5 1.8v2.7H9.8M3.5 14.2v-2.7h2.7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.3-4.5 6.5-4.5S14.5 8 14.5 8s-2.3 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 16 16"><path d="M2 2l12 12"/><path d="M6.6 3.6A6.6 6.6 0 0 1 8 3.5c4.2 0 6.5 4.5 6.5 4.5a11 11 0 0 1-2 2.5M9.4 12.3A6.6 6.6 0 0 1 8 12.5C3.8 12.5 1.5 8 1.5 8a10.7 10.7 0 0 1 2.7-3.3"/></symbol>
+</svg>
+
+<div class="wrap" id="app">
+  <header>
+    <h1>Seed draft</h1>
+    <p class="sub">Same seed on both screens gives you both the same options. Pick one from a set to reveal the next. Picks are final. You can skip one set in each list and use the extra set 7 instead.</p>
+  </header>
+
+  <form class="panel" id="seedForm" autocomplete="off">
+    <div class="bar">
+      <div class="field">
+        <label class="lbl" for="seed">Seed</label>
+        <input type="text" id="seed" spellcheck="false" maxlength="40" inputmode="text" autocapitalize="off">
+      </div>
+      <button class="btn primary" type="submit" id="roll">Roll</button>
+      <button class="btn icon" type="button" id="rand" aria-label="Random seed" title="Random seed"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button class="btn" type="button" id="copySeed"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy seed</button>
+      <div class="seg" role="radiogroup" aria-label="You are">
+        <input type="radio" name="pl" id="plA" value="a"><label for="plA">Player A</label>
+        <input type="radio" name="pl" id="plB" value="b"><label for="plB">Player B</label>
+      </div>
+    </div>
+    <p class="hint">Each of you picks a different player. Your friend types the same seed.</p>
+  </form>
+
+  <div class="workbench">
+    <main class="col">
+      <section class="panel" aria-labelledby="hMons">
+        <div class="panel-head"><h2 id="hMons">Your Pokémon sets</h2><span class="count" id="cMons"></span></div>
+        <div class="board" id="mons"></div>
+      </section>
+      <section class="panel" aria-labelledby="hAbs">
+        <div class="panel-head"><h2 id="hAbs">Your ability sets</h2><span class="count" id="cAbs"></span></div>
+        <div class="board" id="abils"></div>
+      </section>
+    </main>
+
+    <aside class="col">
+      <section class="panel" aria-labelledby="hTeam" id="teamPanel">
+        <div class="panel-head">
+          <h2 id="hTeam">Your team</h2>
+          <button class="btn sm" type="button" id="hide" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye-off"/></svg><span>Hide picks</span></button>
+        </div>
+        <p class="status" id="status" aria-live="polite"></p>
+        <div class="team-rows" id="team"></div>
+        <div class="team-actions">
+          <button class="btn" type="button" id="copyTeam" disabled><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy team</button>
+        </div>
+        <textarea class="export" id="exportBox" readonly hidden aria-label="Team export"></textarea>
+      </section>
+
+      <section class="panel" aria-labelledby="hOpp">
+        <div class="panel-head"><h2 id="hOpp">Player B's options</h2></div>
+        <div id="opp"></div>
+      </section>
+    </aside>
+  </div>
+
+  <p class="foot" id="foot"></p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const MONS = [["Bulbasaur",[4,7],318],["Ivysaur",[4,7],405],["Venusaur",[4,7],525],["Charmander",[1],309],["Charmeleon",[1],405],["Charizard",[1,9],534],["Squirtle",[2],314],["Wartortle",[2],405],["Blastoise",[2],530],["Ekans",[7],288],["Arbok",[7],448],["Pikachu",[3],320],["Raichu",[3],485],["Raichu-Alola",[3,10],485],["Sandshrew",[8],300],["Sandshrew-Alola",[5,16],300],["Sandslash",[8],450],["Sandslash-Alola",[5,16],450],["Clefairy",[17],323],["Clefable",[17],483],["Vulpix",[1],299],["Vulpix-Alola",[5],299],["Ninetales",[1],505],["Ninetales-Alola",[5,17],505],["Jigglypuff",[0,17],270],["Wigglytuff",[0,17],435],["Oddish",[4,7],320],["Gloom",[4,7],395],["Vileplume",[4,7],490],["Venonat",[11,7],305],["Venomoth",[11,7],450],["Diglett",[8],265],["Diglett-Alola",[8,16],265],["Dugtrio",[8],425],["Dugtrio-Alola",[8,16],425],["Meowth",[0],290],["Meowth-Alola",[15],290],["Meowth-Galar",[16],290],["Persian",[0],440],["Persian-Alola",[15],440],["Psyduck",[2],320],["Golduck",[2],500],["Mankey",[6],305],["Primeape",[6],455],["Growlithe",[1],350],["Growlithe-Hisui",[1,12],350],["Arcanine",[1],555],["Arcanine-Hisui",[1,12],555],["Poliwag",[2],300],["Poliwhirl",[2],385],["Poliwrath",[2,6],510],["Bellsprout",[4,7],300],["Weepinbell",[4,7],390],["Victreebel",[4,7],490],["Tentacool",[2,7],335],["Tentacruel",[2,7],515],["Geodude",[12,8],300],["Geodude-Alola",[12,3],300],["Graveler",[12,8],390],["Graveler-Alola",[12,3],390],["Golem",[12,8],495],["Golem-Alola",[12,3],495],["Slowpoke",[2,10],315],["Slowpoke-Galar",[10],315],["Slowbro",[2,10],490],["Slowbro-Galar",[7,10],490],["Magnemite",[3,16],325],["Magneton",[3,16],465],["Doduo",[0,9],310],["Dodrio",[0,9],470],["Seel",[2],325],["Dewgong",[2,5],475],["Grimer",[7],325],["Grimer-Alola",[7,15],325],["Muk",[7],500],["Muk-Alola",[7,15],500],["Shellder",[2],305],["Cloyster",[2,5],525],["Gastly",[13,7],310],["Haunter",[13,7],405],["Gengar",[13,7],500],["Drowzee",[10],328],["Hypno",[10],483],["Voltorb",[3],330],["Voltorb-Hisui",[3,4],330],["Electrode",[3],490],["Electrode-Hisui",[3,4],490],["Exeggcute",[4,10],325],["Exeggutor",[4,10],530],["Exeggutor-Alola",[4,14],530],["Hitmonlee",[6],455],["Hitmonchan",[6],455],["Koffing",[7],340],["Weezing",[7],490],["Weezing-Galar",[7,17],490],["Rhyhorn",[8,12],345],["Rhydon",[8,12],485],["Chansey",[0],450],["Horsea",[2],295],["Seadra",[2],440],["Scyther",[11,9],500],["Electabuzz",[3],490],["Magmar",[1],495],["Tauros",[0],490],["Tauros-Paldea-Combat",[6],490],["Tauros-Paldea-Blaze",[6,1],490],["Tauros-Paldea-Aqua",[6,2],490],["Magikarp",[2],200],["Gyarados",[2,9],540],["Lapras",[2,5],535],["Ditto",[0],288],["Eevee",[0],325],["Vaporeon",[2],525],["Jolteon",[3],525],["Flareon",[1],525],["Porygon",[0],395],["Snorlax",[0],540],["Articuno",[5,9],580],["Articuno-Galar",[10,9],580],["Zapdos",[3,9],580],["Zapdos-Galar",[6,9],580],["Moltres",[1,9],580],["Moltres-Galar",[15,9],580],["Dratini",[14],300],["Dragonair",[14],420],["Dragonite",[14,9],600],["Mewtwo",[10],680],["Mew",[10],600],["Chikorita",[4],318],["Bayleef",[4],405],["Cyndaquil",[1],309],["Quilava",[1],405],["Typhlosion",[1],534],["Typhlosion-Hisui",[1,13],534],["Totodile",[2],314],["Croconaw",[2],405],["Feraligatr",[2],530],["Sentret",[0],215],["Furret",[0],415],["Hoothoot",[0,9],262],["Noctowl",[0,9],452],["Spinarak",[11,7],250],["Ariados",[11,7],400],["Chinchou",[2,3],330],["Lanturn",[2,3],460],["Pichu",[3],205],["Cleffa",[17],218],["Igglybuff",[0,17],210],["Mareep",[3],280],["Flaaffy",[3],365],["Ampharos",[3],510],["Bellossom",[4],490],["Marill",[2,17],250],["Azumarill",[2,17],420],["Sudowoodo",[12],410],["Politoed",[2],500],["Hoppip",[4,9],250],["Skiploom",[4,9],340],["Jumpluff",[4,9],460],["Aipom",[0],360],["Sunkern",[4],180],["Sunflora",[4],425],["Yanma",[11,9],390],["Wooper",[2,8],210],["Wooper-Paldea",[7,8],210],["Quagsire",[2,8],430],["Espeon",[10],525],["Umbreon",[15],525],["Murkrow",[15,9],405],["Slowking",[2,10],490],["Slowking-Galar",[7,10],490],["Misdreavus",[13],435],["Girafarig",[0,10],455],["Pineco",[11],290],["Forretress",[11,16],465],["Dunsparce",[0],415],["Gligar",[8,9],430],["Snubbull",[17],300],["Granbull",[17],450],["Qwilfish",[2,7],440],["Qwilfish-Hisui",[15,7],440],["Scizor",[11,16],500],["Heracross",[11,6],500],["Sneasel",[15,5],430],["Sneasel-Hisui",[6,7],430],["Teddiursa",[0],330],["Ursaring",[0],500],["Slugma",[1],250],["Magcargo",[1,12],430],["Swinub",[5,8],250],["Piloswine",[5,8],450],["Delibird",[5,9],330],["Skarmory",[16,9],465],["Houndour",[15,1],330],["Houndoom",[15,1],500],["Kingdra",[2,14],540],["Phanpy",[8],330],["Donphan",[8],500],["Porygon2",[0],515],["Stantler",[0],465],["Smeargle",[0],250],["Tyrogue",[6],210],["Hitmontop",[6],455],["Elekid",[3],360],["Magby",[1],365],["Blissey",[0],540],["Raikou",[3],580],["Entei",[1],580],["Suicune",[2],580],["Larvitar",[12,8],300],["Pupitar",[12,8],410],["Tyranitar",[12,15],600],["Lugia",[10,9],680],["Ho-Oh",[1,9],680],["Treecko",[4],310],["Grovyle",[4],405],["Sceptile",[4],530],["Torchic",[1],310],["Combusken",[1,6],405],["Blaziken",[1,6],530],["Mudkip",[2],310],["Marshtomp",[2,8],405],["Swampert",[2,8],535],["Poochyena",[15],220],["Mightyena",[15],420],["Lotad",[2,4],220],["Lombre",[2,4],340],["Ludicolo",[2,4],480],["Seedot",[4],220],["Nuzleaf",[4,15],340],["Shiftry",[4,15],480],["Wingull",[2,9],270],["Pelipper",[2,9],440],["Ralts",[10,17],198],["Kirlia",[10,17],278],["Gardevoir",[10,17],518],["Surskit",[11,2],269],["Masquerain",[11,9],454],["Shroomish",[4],295],["Breloom",[4,6],460],["Slakoth",[0],280],["Vigoroth",[0],440],["Slaking",[0],670],["Makuhita",[6],237],["Hariyama",[6],474],["Azurill",[0,17],190],["Nosepass",[12],375],["Sableye",[15,13],380],["Meditite",[6,10],280],["Medicham",[6,10],410],["Plusle",[3],405],["Minun",[3],405],["Volbeat",[11],430],["Illumise",[11],430],["Gulpin",[7],302],["Swalot",[7],467],["Numel",[1,8],305],["Camerupt",[1,8],460],["Torkoal",[1],470],["Spoink",[10],330],["Grumpig",[10],470],["Trapinch",[8],290],["Vibrava",[8,14],340],["Flygon",[8,14],520],["Cacnea",[4],335],["Cacturne",[4,15],475],["Swablu",[0,9],310],["Altaria",[14,9],490],["Zangoose",[0],458],["Seviper",[7],458],["Barboach",[2,8],288],["Whiscash",[2,8],468],["Corphish",[2],308],["Crawdaunt",[2,15],468],["Feebas",[2],200],["Milotic",[2],540],["Shuppet",[13],295],["Banette",[13],455],["Duskull",[13],295],["Dusclops",[13],455],["Tropius",[4,9],460],["Chimecho",[10],455],["Snorunt",[5],300],["Glalie",[5],480],["Luvdisc",[2],330],["Bagon",[14],300],["Shelgon",[14],420],["Salamence",[14,9],600],["Beldum",[16,10],300],["Metang",[16,10],420],["Metagross",[16,10],600],["Regirock",[12],580],["Regice",[5],580],["Registeel",[16],580],["Latias",[14,10],600],["Latios",[14,10],600],["Kyogre",[2],670],["Groudon",[8],670],["Rayquaza",[14,9],680],["Jirachi",[16,10],600],["Deoxys",[10],600],["Deoxys-Attack",[10],600],["Deoxys-Defense",[10],600],["Deoxys-Speed",[10],600],["Turtwig",[4],318],["Grotle",[4],405],["Torterra",[4,8],525],["Chimchar",[1],309],["Monferno",[1,6],405],["Infernape",[1,6],534],["Piplup",[2],314],["Prinplup",[2],405],["Empoleon",[2,16],530],["Starly",[0,9],245],["Staravia",[0,9],340],["Staraptor",[0,9],485],["Kricketot",[11],194],["Kricketune",[11],384],["Shinx",[3],263],["Luxio",[3],363],["Luxray",[3],523],["Cranidos",[12],350],["Rampardos",[12],495],["Shieldon",[12,16],350],["Bastiodon",[12,16],495],["Combee",[11,9],244],["Vespiquen",[11,9],474],["Pachirisu",[3],405],["Buizel",[2],330],["Floatzel",[2],495],["Shellos",[2],325],["Gastrodon",[2,8],475],["Ambipom",[0],482],["Drifloon",[13,9],348],["Drifblim",[13,9],498],["Mismagius",[13],495],["Honchkrow",[15,9],505],["Chingling",[10],285],["Stunky",[7,15],329],["Skuntank",[7,15],479],["Bronzor",[16,10],300],["Bronzong",[16,10],500],["Bonsly",[12],290],["Happiny",[0],220],["Spiritomb",[13,15],485],["Gible",[14,8],300],["Gabite",[14,8],410],["Garchomp",[14,8],600],["Munchlax",[0],390],["Riolu",[6],285],["Lucario",[6,16],525],["Hippopotas",[8],330],["Hippowdon",[8],525],["Croagunk",[7,6],300],["Toxicroak",[7,6],490],["Finneon",[2],330],["Lumineon",[2],460],["Snover",[4,5],334],["Abomasnow",[4,5],494],["Weavile",[15,5],510],["Magnezone",[3,16],535],["Rhyperior",[8,12],535],["Electivire",[3],540],["Magmortar",[1],540],["Yanmega",[11,9],515],["Leafeon",[4],525],["Glaceon",[5],525],["Gliscor",[8,9],510],["Mamoswine",[5,8],530],["Porygon-Z",[0],535],["Gallade",[10,6],518],["Probopass",[12,16],525],["Dusknoir",[13],525],["Froslass",[5,13],480],["Rotom",[3,13],440],["Rotom-Heat",[3,1],520],["Rotom-Wash",[3,2],520],["Rotom-Frost",[3,5],520],["Rotom-Fan",[3,9],520],["Rotom-Mow",[3,4],520],["Uxie",[10],580],["Mesprit",[10],580],["Azelf",[10],580],["Dialga",[16,14],680],["Dialga-Origin",[16,14],680],["Palkia",[2,14],680],["Palkia-Origin",[2,14],680],["Heatran",[1,16],600],["Regigigas",[0],670],["Giratina",[13,14],680],["Giratina-Origin",[13,14],680],["Cresselia",[10],580],["Phione",[2],480],["Manaphy",[2],600],["Darkrai",[15],600],["Shaymin",[4],600],["Shaymin-Sky",[4,9],600],["Arceus",[0],720],["Snivy",[4],308],["Servine",[4],413],["Serperior",[4],528],["Tepig",[1],308],["Pignite",[1,6],418],["Emboar",[1,6],528],["Oshawott",[2],308],["Dewott",[2],413],["Samurott",[2],528],["Samurott-Hisui",[2,15],528],["Blitzle",[3],295],["Zebstrika",[3],497],["Drilbur",[8],328],["Excadrill",[8,16],508],["Timburr",[6],305],["Gurdurr",[6],405],["Conkeldurr",[6],505],["Sewaddle",[11,4],310],["Swadloon",[11,4],380],["Leavanny",[11,4],500],["Cottonee",[4,17],280],["Whimsicott",[4,17],480],["Petilil",[4],280],["Lilligant",[4],480],["Lilligant-Hisui",[4,6],480],["Basculin",[2],460],["Basculin-White-Striped",[2],460],["Sandile",[8,15],292],["Krokorok",[8,15],351],["Krookodile",[8,15],519],["Scraggy",[15,6],348],["Scrafty",[15,6],488],["Zorua",[15],330],["Zorua-Hisui",[0,13],330],["Zoroark",[15],510],["Zoroark-Hisui",[0,13],510],["Minccino",[0],300],["Cinccino",[0],470],["Gothita",[10],290],["Gothorita",[10],390],["Gothitelle",[10],490],["Solosis",[10],290],["Duosion",[10],370],["Reuniclus",[10],490],["Ducklett",[2,9],305],["Swanna",[2,9],473],["Deerling",[0,4],335],["Sawsbuck",[0,4],475],["Foongus",[4,7],294],["Amoonguss",[4,7],464],["Alomomola",[2],470],["Joltik",[11,3],319],["Galvantula",[11,3],472],["Tynamo",[3],275],["Eelektrik",[3],405],["Eelektross",[3],515],["Litwick",[13,1],275],["Lampent",[13,1],370],["Chandelure",[13,1],520],["Axew",[14],320],["Fraxure",[14],410],["Haxorus",[14],540],["Cubchoo",[5],305],["Beartic",[5],505],["Cryogonal",[5],515],["Mienfoo",[6],350],["Mienshao",[6],510],["Golett",[8,13],303],["Golurk",[8,13],483],["Pawniard",[15,16],340],["Bisharp",[15,16],490],["Rufflet",[0,9],350],["Braviary",[0,9],510],["Braviary-Hisui",[10,9],510],["Vullaby",[15,9],370],["Mandibuzz",[15,9],510],["Deino",[15,14],300],["Zweilous",[15,14],420],["Hydreigon",[15,14],600],["Larvesta",[11,1],360],["Volcarona",[11,1],550],["Cobalion",[16,6],580],["Terrakion",[12,6],580],["Virizion",[4,6],580],["Tornadus",[9],580],["Tornadus-Therian",[9],580],["Thundurus",[3,9],580],["Thundurus-Therian",[3,9],580],["Reshiram",[14,1],680],["Zekrom",[14,3],680],["Landorus",[8,9],600],["Landorus-Therian",[8,9],600],["Kyurem",[14,5],660],["Kyurem-Black",[14,5],700],["Kyurem-White",[14,5],700],["Keldeo",[2,6],580],["Meloetta",[0,10],600],["Chespin",[4],313],["Quilladin",[4],405],["Chesnaught",[4,6],530],["Fennekin",[1],307],["Braixen",[1],409],["Delphox",[1,10],534],["Froakie",[2],314],["Frogadier",[2],405],["Greninja",[2,15],530],["Fletchling",[0,9],278],["Fletchinder",[1,9],382],["Talonflame",[1,9],499],["Scatterbug",[11],200],["Spewpa",[11],213],["Vivillon",[11,9],411],["Litleo",[1,0],369],["Pyroar",[1,0],507],["Flabébé",[17],303],["Floette",[17],371],["Florges",[17],552],["Skiddo",[4],350],["Gogoat",[4],531],["Espurr",[10],355],["Meowstic",[10],466],["Inkay",[15,10],288],["Malamar",[15,10],482],["Skrelp",[7,2],320],["Dragalge",[7,14],494],["Clauncher",[2],330],["Clawitzer",[2],500],["Sylveon",[17],525],["Hawlucha",[6,9],500],["Dedenne",[3,17],431],["Carbink",[12,17],500],["Goomy",[14],300],["Sliggoo",[14],452],["Sliggoo-Hisui",[16,14],452],["Goodra",[14],600],["Goodra-Hisui",[16,14],600],["Klefki",[16,17],470],["Phantump",[13,4],309],["Trevenant",[13,4],474],["Bergmite",[5],304],["Avalugg",[5],514],["Avalugg-Hisui",[5,12],514],["Noibat",[9,14],245],["Noivern",[9,14],535],["Diancie",[12,17],600],["Hoopa",[10,13],600],["Hoopa-Unbound",[10,15],680],["Volcanion",[1,2],600],["Rowlet",[4,9],320],["Dartrix",[4,9],420],["Decidueye",[4,13],530],["Decidueye-Hisui",[4,6],530],["Litten",[1],320],["Torracat",[1],420],["Incineroar",[1,15],530],["Popplio",[2],320],["Brionne",[2],420],["Primarina",[2,17],530],["Pikipek",[0,9],265],["Trumbeak",[0,9],355],["Toucannon",[0,9],485],["Yungoos",[0],253],["Gumshoos",[0],418],["Grubbin",[11],300],["Charjabug",[11,3],400],["Vikavolt",[11,3],500],["Crabrawler",[6],338],["Crabominable",[6,5],478],["Oricorio",[1,9],476],["Oricorio-Pom-Pom",[3,9],476],["Oricorio-Pa'u",[10,9],476],["Oricorio-Sensu",[13,9],476],["Cutiefly",[11,17],304],["Ribombee",[11,17],464],["Rockruff",[12],280],["Lycanroc",[12],487],["Lycanroc-Midnight",[12],487],["Lycanroc-Dusk",[12],487],["Mareanie",[7,2],305],["Toxapex",[7,2],495],["Mudbray",[8],385],["Mudsdale",[8],500],["Dewpider",[2,11],269],["Araquanid",[2,11],454],["Fomantis",[4],250],["Lurantis",[4],480],["Salandit",[7,1],320],["Salazzle",[7,1],480],["Bounsweet",[4],210],["Steenee",[4],290],["Tsareena",[4],510],["Comfey",[17],485],["Oranguru",[0,10],490],["Passimian",[6],490],["Sandygast",[13,8],320],["Palossand",[13,8],480],["Minior",[12,9],500],["Komala",[0],480],["Mimikyu",[13,17],476],["Bruxish",[2,10],475],["Jangmo-o",[14],300],["Hakamo-o",[14,6],420],["Kommo-o",[14,6],600],["Cosmog",[10],200],["Cosmoem",[10],400],["Solgaleo",[10,16],680],["Lunala",[10,13],680],["Necrozma",[10],600],["Necrozma-Dusk-Mane",[10,16],680],["Necrozma-Dawn-Wings",[10,13],680],["Magearna",[16,17],600],["Grookey",[4],310],["Thwackey",[4],420],["Rillaboom",[4],530],["Scorbunny",[1],310],["Raboot",[1],420],["Cinderace",[1],530],["Sobble",[2],310],["Drizzile",[2],420],["Inteleon",[2],530],["Skwovet",[0],275],["Greedent",[0],460],["Rookidee",[9],245],["Corvisquire",[9],365],["Corviknight",[9,16],495],["Chewtle",[2],284],["Drednaw",[2,12],485],["Rolycoly",[12],240],["Carkol",[12,1],410],["Coalossal",[12,1],510],["Applin",[4,14],260],["Flapple",[4,14],485],["Appletun",[4,14],485],["Silicobra",[8],315],["Sandaconda",[8],510],["Cramorant",[9,2],475],["Arrokuda",[2],280],["Barraskewda",[2],490],["Toxel",[3,7],242],["Toxtricity",[3,7],502],["Toxtricity-Low-Key",[3,7],502],["Sinistea",[13],308],["Polteageist",[13],508],["Hatenna",[10],265],["Hattrem",[10],370],["Hatterene",[10,17],510],["Impidimp",[15,17],265],["Morgrem",[15,17],370],["Grimmsnarl",[15,17],510],["Perrserker",[16],440],["Milcery",[17],270],["Alcremie",[17],495],["Falinks",[6],470],["Pincurchin",[3],435],["Snom",[5,11],185],["Frosmoth",[5,11],475],["Stonjourner",[12],470],["Eiscue",[5],470],["Indeedee",[10,0],475],["Morpeko",[3,15],436],["Cufant",[16],330],["Copperajah",[16],500],["Duraludon",[16,14],535],["Dreepy",[14,13],270],["Drakloak",[14,13],410],["Dragapult",[14,13],600],["Zacian",[17],660],["Zamazenta",[6],660],["Eternatus",[7,14],690],["Kubfu",[6],385],["Urshifu",[6,15],550],["Urshifu-Rapid-Strike",[6,2],550],["Zarude",[15,4],600],["Regieleki",[3],580],["Regidrago",[14],580],["Glastrier",[5],580],["Spectrier",[13],580],["Calyrex",[10,4],500],["Calyrex-Ice",[10,5],680],["Calyrex-Shadow",[10,13],680],["Wyrdeer",[0,10],525],["Kleavor",[11,12],500],["Ursaluna",[8,0],550],["Ursaluna-Bloodmoon",[8,0],555],["Basculegion",[2,13],530],["Sneasler",[6,7],510],["Overqwil",[15,7],510],["Enamorus",[17,9],580],["Enamorus-Therian",[17,9],580],["Sprigatito",[4],310],["Floragato",[4],410],["Meowscarada",[4,15],530],["Fuecoco",[1],310],["Crocalor",[1],411],["Skeledirge",[1,13],530],["Quaxly",[2],310],["Quaxwell",[2],410],["Quaquaval",[2,6],530],["Lechonk",[0],254],["Oinkologne",[0],489],["Tarountula",[11],210],["Spidops",[11],404],["Nymble",[11],210],["Lokix",[11,15],450],["Pawmi",[3],240],["Pawmo",[3,6],350],["Pawmot",[3,6],490],["Tandemaus",[0],305],["Maushold",[0],470],["Fidough",[17],312],["Dachsbun",[17],477],["Smoliv",[4,0],260],["Dolliv",[4,0],354],["Arboliva",[4,0],510],["Squawkabilly",[0,9],417],["Nacli",[12],280],["Naclstack",[12],355],["Garganacl",[12],500],["Charcadet",[1],255],["Armarouge",[1,10],525],["Ceruledge",[1,13],525],["Tadbulb",[3],272],["Bellibolt",[3],495],["Wattrel",[3,9],280],["Kilowattrel",[3,9],490],["Maschiff",[15],340],["Mabosstiff",[15],505],["Shroodle",[7,0],290],["Grafaiai",[7,0],485],["Bramblin",[4,13],275],["Brambleghast",[4,13],480],["Toedscool",[8,4],335],["Toedscruel",[8,4],515],["Klawf",[12],450],["Capsakid",[4],304],["Scovillain",[4,1],486],["Rellor",[11],270],["Rabsca",[11,10],470],["Flittle",[10],255],["Espathra",[10],481],["Tinkatink",[17,16],297],["Tinkatuff",[17,16],380],["Tinkaton",[17,16],506],["Wiglett",[2],245],["Wugtrio",[2],425],["Bombirdier",[9,15],485],["Finizen",[2],315],["Palafin",[2],457],["Varoom",[16,7],300],["Revavroom",[16,7],500],["Cyclizar",[14,0],501],["Orthworm",[16],480],["Glimmet",[12,7],350],["Glimmora",[12,7],525],["Greavard",[13],290],["Houndstone",[13],488],["Flamigo",[9,6],500],["Cetoddle",[5],334],["Cetitan",[5],521],["Veluza",[2,10],478],["Dondozo",[2],530],["Tatsugiri",[14,2],475],["Annihilape",[6,13],535],["Clodsire",[7,8],430],["Farigiraf",[0,10],520],["Dudunsparce",[0],520],["Kingambit",[15,16],550],["Great Tusk",[8,6],570],["Scream Tail",[17,10],570],["Brute Bonnet",[4,15],570],["Flutter Mane",[13,17],570],["Slither Wing",[11,6],570],["Sandy Shocks",[3,8],570],["Iron Treads",[8,16],570],["Iron Bundle",[5,2],570],["Iron Hands",[6,3],570],["Iron Jugulis",[15,9],570],["Iron Moth",[1,7],570],["Iron Thorns",[12,3],570],["Frigibax",[14,5],320],["Arctibax",[14,5],423],["Baxcalibur",[14,5],600],["Gimmighoul",[13],300],["Gholdengo",[16,13],550],["Wo-Chien",[15,4],570],["Chien-Pao",[15,5],570],["Ting-Lu",[15,8],570],["Chi-Yu",[15,1],570],["Roaring Moon",[14,15],590],["Iron Valiant",[17,6],590],["Koraidon",[6,14],670],["Miraidon",[3,14],670],["Walking Wake",[2,14],590],["Iron Leaves",[4,10],590],["Dipplin",[4,14],485],["Poltchageist",[4,13],308],["Sinistcha",[4,13],508],["Okidogi",[7,6],555],["Munkidori",[7,10],555],["Fezandipiti",[7,17],555],["Ogerpon",[4],550],["Ogerpon-Wellspring",[4,2],550],["Ogerpon-Hearthflame",[4,1],550],["Ogerpon-Cornerstone",[4,12],550],["Archaludon",[16,14],600],["Hydrapple",[4,14],540],["Gouging Fire",[1,14],590],["Raging Bolt",[3,14],590],["Iron Boulder",[12,10],590],["Iron Crown",[16,10],590],["Terapagos",[0],450],["Pecharunt",[7,13],600]];
+const ABS = [["Adaptability","This Pokemon's same-type attack bonus (STAB) is 2 instead of 1.5."],["Aerilate","This Pokemon's Normal-type moves become Flying type and have 1.2× power."],["Aftermath","If this Pokemon is KOed with a contact move, that move's user loses 1/4 its max HP."],["Air Lock","While this Pokemon is active, the effects of weather conditions are disabled."],["Analytic","This Pokemon's attacks have 1.3× power if it is the last to move in a turn."],["Anger Point","If this Pokemon (not its substitute) takes a critical hit, its Attack is raised 12 stages."],["Anger Shell","At 1/2 or less of this Pokemon's max HP: +1 Atk, Sp. Atk, Spe, and -1 Def, Sp. Def."],["Anticipation","On switch-in, this Pokemon shudders if any foe has a supereffective or OHKO move."],["Arena Trap","Prevents opposing Pokemon from choosing to switch out unless they are airborne."],["Armor Tail","This Pokemon and its allies are protected from opposing priority moves."],["Aroma Veil","Protects user/allies from Attract, Disable, Encore, Heal Block, Taunt, and Torment."],["As One (Glastrier)","Combination of the Unnerve and Chilling Neigh Abilities."],["As One (Spectrier)","Combination of the Unnerve and Grim Neigh Abilities."],["Aura Break","While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75×."],["Bad Dreams","Causes sleeping foes to lose 1/8 of their max HP at the end of each turn."],["Ball Fetch","No competitive use."],["Battery","This Pokemon's allies have the power of their special attacks multiplied by 1.3."],["Battle Armor","This Pokemon cannot be struck by a critical hit."],["Battle Bond","After KOing a Pokemon: raises Attack, Sp. Atk, Speed by 1 stage. Once per battle."],["Beads of Ruin","Active Pokemon without this Ability have their Special Defense multiplied by 0.75."],["Beast Boost","This Pokemon's highest stat is raised by 1 if it attacks and KOes another Pokemon."],["Berserk","This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP."],["Big Pecks","Prevents other Pokemon from lowering this Pokemon's Defense stat stage."],["Blaze","At 1/3 or less of its max HP, this Pokemon's offensive stat is 1.5× with Fire attacks."],["Bulletproof","This Pokemon is immune to bullet moves."],["Cheek Pouch","If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect."],["Chilling Neigh","This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."],["Chlorophyll","If Sun is active, this Pokemon's Speed is doubled."],["Clear Body","Prevents other Pokemon from lowering this Pokemon's stat stages."],["Cloud Nine","While this Pokemon is active, the effects of weather conditions are disabled."],["Color Change","This Pokemon's type changes to the type of a move it's hit by, unless it has the type."],["Comatose","This Pokemon cannot be statused, and is considered to be asleep."],["Commander","If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats."],["Competitive","This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."],["Compound Eyes","This Pokemon's moves have their accuracy multiplied by 1.3."],["Contrary","If this Pokemon has a stat stage raised it is lowered instead, and vice versa."],["Corrosion","This Pokemon can poison or badly poison a Pokemon regardless of its typing."],["Costar","On switch-in, this Pokemon copies all of its ally's stat stage changes."],["Cotton Down","If this Pokemon is hit, it lowers the Speed of all other Pokemon on the field 1 stage."],["Cud Chew","If this Pokemon eats a Berry, it will eat that Berry again at the end of the next turn."],["Curious Medicine","On switch-in, this Pokemon's allies have their stat stages reset to 0."],["Cursed Body","If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled."],["Cute Charm","30% chance of infatuating Pokemon of the opposite gender if they make contact."],["Damp","Prevents Explosion/Mind Blown/Misty Explosion/Self-Destruct/Aftermath while active."],["Dancer","After another Pokemon uses a dance move, this Pokemon uses the same move."],["Dark Aura","While this Pokemon is active, a Dark move used by any Pokemon has 1.33× power."],["Dauntless Shield","On switch-in, this Pokemon's Defense is raised by 1 stage. Once per battle."],["Dazzling","This Pokemon and its allies are protected from opposing priority moves."],["Defeatist","While this Pokemon has 1/2 or less of its max HP, its Attack and Sp. Atk are halved."],["Defiant","This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."],["Delta Stream","On switch-in, strong winds begin until this Ability is not active in battle."],["Desolate Land","On switch-in, extremely harsh sunlight begins until this Ability is not active in battle."],["Disguise","(Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead."],["Download","On switch-in, Attack or Sp. Atk is raised 1 stage based on the foes' weaker Defense."],["Dragon's Maw","This Pokemon's offensive stat is multiplied by 1.5 while using a Dragon-type attack."],["Drizzle","On switch-in, this Pokemon summons Rain."],["Drought","On switch-in, this Pokemon summons Sun."],["Dry Skin","This Pokemon is healed 1/4 by Water, 1/8 by Rain; is hurt 1.25× by Fire, 1/8 by Sun."],["Early Bird","This Pokemon's sleep counter drops by 2 instead of 1."],["Earth Eater","This Pokemon heals 1/4 of its max HP when hit by Ground moves; Ground immunity."],["Effect Spore","30% chance of poison/paralysis/sleep on others making contact with this Pokemon."],["Electric Surge","On switch-in, this Pokemon summons Electric Terrain."],["Electromorphosis","This Pokemon gains the Charge effect when it takes a hit from an attack."],["Embody Aspect (Cornerstone)","Terastallized Cornerstone Mask Ogerpon: On switch-in, Defense is raised by 1 stage."],["Embody Aspect (Hearthflame)","Terastallized Hearthflame Mask Ogerpon: On switch-in, Attack is raised by 1 stage."],["Embody Aspect (Teal)","Terastallized Teal Mask Ogerpon: On switch-in, Speed is raised by 1 stage."],["Embody Aspect (Wellspring)","Terastallized Wellspring Mask Ogerpon: On switch-in, Special Defense is raised by 1 stage."],["Emergency Exit","This Pokemon switches out when it reaches 1/2 or less of its maximum HP."],["Fairy Aura","While this Pokemon is active, a Fairy move used by any Pokemon has 1.33× power."],["Filter","This Pokemon receives 3/4 damage from supereffective attacks."],["Flame Body","30% chance a Pokemon making contact with this Pokemon will be burned."],["Flare Boost","While this Pokemon is burned, its special attacks have 1.5× power."],["Flash Fire","This Pokemon's Fire attacks do 1.5× damage if hit by one Fire move; Fire immunity."],["Flower Gift","If user is Cherrim and Sun is active, it and allies' Attack and Sp. Def are 1.5×."],["Flower Veil","This side's Grass types can't have stats lowered or status inflicted by other Pokemon."],["Fluffy","This Pokemon takes 1/2 damage from contact moves, 2× damage from Fire moves."],["Forecast","Castform's type changes to the current weather condition's type, except Sandstorm."],["Forewarn","On switch-in, this Pokemon is alerted to the foes' move with the highest power."],["Friend Guard","This Pokemon's allies receive 3/4 damage from other Pokemon's attacks."],["Frisk","On switch-in, this Pokemon identifies the held items of all opposing Pokemon."],["Full Metal Body","Prevents other Pokemon from lowering this Pokemon's stat stages."],["Fur Coat","This Pokemon's Defense is doubled."],["Gale Wings","If this Pokemon is at full HP, its Flying-type moves have their priority increased by 1."],["Galvanize","This Pokemon's Normal-type moves become Electric type and have 1.2× power."],["Gluttony","This Pokemon eats Berries at 1/2 max HP or less instead of their usual 1/4 max HP."],["Good as Gold","This Pokemon is immune to Status moves."],["Gooey","Pokemon making contact with this Pokemon have their Speed lowered by 1 stage."],["Gorilla Tactics","This Pokemon's Attack is 1.5×, but it can only select the first move it executes."],["Grass Pelt","If Grassy Terrain is active, this Pokemon's Defense is multiplied by 1.5."],["Grassy Surge","On switch-in, this Pokemon summons Grassy Terrain."],["Grim Neigh","This Pokemon's Sp. Atk is raised by 1 stage if it attacks and KOes another Pokemon."],["Guard Dog","Immune to Intimidate. Intimidated: +1 Attack. Cannot be forced to switch out."],["Gulp Missile","When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."],["Guts","If this Pokemon is statused, its Attack is 1.5×; ignores burn halving physical damage."],["Hadron Engine","On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333×."],["Harvest","If last item used is a Berry, 50% chance to restore it each end of turn. 100% in Sun."],["Healer","30% chance this Pokemon's ally has its status cured at the end of each turn."],["Heatproof","Fire damage against this Pokemon is dealt with 1/2 offensive stat; 1/2 burn damage."],["Heavy Metal","This Pokemon's weight is doubled."],["Honey Gather","No competitive use."],["Hospitality","On switch-in, this Pokemon restores 1/4 of its ally's maximum HP, rounded down."],["Huge Power","This Pokemon's Attack is doubled."],["Hunger Switch","If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn."],["Hustle","This Pokemon's Attack is 1.5× and accuracy of its physical attacks is 0.8×."],["Hydration","This Pokemon has its status cured at the end of each turn if Rain is active."],["Hyper Cutter","Prevents other Pokemon from lowering this Pokemon's Attack stat stage."],["Ice Body","If Snow is active, this Pokemon heals 1/16 of its max HP each turn."],["Ice Face","If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."],["Ice Scales","This Pokemon receives 1/2 damage from special attacks."],["Illuminate","This Pokemon's accuracy can't be lowered by others; ignores their evasiveness stat."],["Illusion","This Pokemon appears as the last Pokemon in the party until it takes direct damage."],["Immunity","This Pokemon cannot be poisoned. Gaining this Ability while poisoned cures it."],["Imposter","On switch-in, this Pokemon Transforms into the opposing Pokemon that is facing it."],["Infiltrator","Moves ignore substitutes and foe's Reflect/Light Screen/Safeguard/Mist/Aurora Veil."],["Innards Out","If this Pokemon is KOed with a move, that move's user loses an equal amount of HP."],["Inner Focus","This Pokemon cannot be made to flinch. Immune to Intimidate."],["Insomnia","This Pokemon cannot fall asleep. Gaining this Ability while asleep cures it."],["Intimidate","On switch-in, this Pokemon lowers the Attack of opponents by 1 stage."],["Intrepid Sword","On switch-in, this Pokemon's Attack is raised by 1 stage. Once per battle."],["Iron Barbs","Pokemon making contact with this Pokemon lose 1/8 of their max HP."],["Iron Fist","This Pokemon's punch-based attacks have 1.2× power. Sucker Punch is not boosted."],["Justified","This Pokemon's Attack is raised by 1 stage after it is damaged by a Dark-type move."],["Keen Eye","This Pokemon's accuracy can't be lowered by others; ignores their evasiveness stat."],["Klutz","This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used."],["Leaf Guard","If Sun is active, this Pokemon cannot be statused and Rest will fail for it."],["Levitate","This Pokemon is immune to Ground; Gravity/Ingrain/Smack Down/Iron Ball nullify it."],["Libero","This Pokemon's type changes to the type of the move it is using. Once per switch-in."],["Light Metal","This Pokemon's weight is halved."],["Lightning Rod","This Pokemon draws Electric moves to itself to raise Sp. Atk by 1; Electric immunity."],["Limber","This Pokemon cannot be paralyzed. Gaining this Ability while paralyzed cures it."],["Lingering Aroma","Making contact with this Pokemon has the attacker's Ability become Lingering Aroma."],["Liquid Ooze","This Pokemon damages those draining HP from it for as much as they would heal."],["Liquid Voice","This Pokemon's sound-based moves become Water type."],["Long Reach","This Pokemon's attacks do not make contact with the target."],["Magic Bounce","This Pokemon blocks certain Status moves and bounces them back to the user."],["Magic Guard","This Pokemon can only be damaged by direct attacks."],["Magician","If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack."],["Magma Armor","This Pokemon cannot be frozen. Gaining this Ability while frozen cures it."],["Magnet Pull","Prevents opposing Steel-type Pokemon from choosing to switch out."],["Marvel Scale","If this Pokemon has a non-volatile status condition, its Defense is multiplied by 1.5."],["Mega Launcher","This Pokemon's pulse moves have 1.5× power. Heal Pulse heals 3/4 target's max HP."],["Merciless","This Pokemon's attacks are critical hits if the target is poisoned."],["Mimicry","This Pokemon's types change to match the Terrain. Type reverts when Terrain ends."],["Mind's Eye","Fighting, Normal moves hit Ghost. Accuracy can't be lowered, ignores evasiveness."],["Minus","If an active ally has this Ability or the Plus Ability, this Pokemon's Sp. Atk is 1.5×."],["Mirror Armor","If this Pokemon's stat stages would be lowered, the attacker's are lowered instead."],["Misty Surge","On switch-in, this Pokemon summons Misty Terrain."],["Mold Breaker","This Pokemon's moves and their effects ignore the Abilities of other Pokemon."],["Moody","Boosts a random stat (except accuracy/evasion) +2 and another stat -1 every turn."],["Motor Drive","This Pokemon's Speed is raised 1 stage if hit by an Electric move; Electric immunity."],["Moxie","This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."],["Multiscale","If this Pokemon is at full HP, damage taken from attacks is halved."],["Multitype","If this Pokemon is an Arceus, its type changes to match its held Plate."],["Mummy","Pokemon making contact with this Pokemon have their Ability changed to Mummy."],["Mycelium Might","This Pokemon's Status moves go last in their priority bracket and ignore Abilities."],["Natural Cure","This Pokemon has its non-volatile status condition cured when it switches out."],["Neuroforce","This Pokemon's attacks that are super effective against the target do 1.25× damage."],["Neutralizing Gas","While this Pokemon is active, Abilities have no effect."],["No Guard","Every move used by or against this Pokemon will always hit."],["Normalize","This Pokemon's moves are changed to be Normal type and have 1.2× power."],["Oblivious","This Pokemon cannot be infatuated or taunted. Immune to Intimidate."],["Opportunist","When an opposing Pokemon has a stat stage raised, this Pokemon copies the effect."],["Orichalcum Pulse","On switch-in, summons Sun. During Sun, Attack is 1.3333×."],["Overcoat","This Pokemon is immune to powder moves, Sandstorm damage, and Effect Spore."],["Overgrow","At 1/3 or less of its max HP, this Pokemon's offensive stat is 1.5× with Grass attacks."],["Own Tempo","This Pokemon cannot be confused. Immune to Intimidate."],["Parental Bond","This Pokemon's damaging moves hit twice. The second hit has its damage quartered."],["Pastel Veil","This Pokemon and its allies cannot be poisoned. On switch-in, cures poisoned allies."],["Perish Body","Making contact with this Pokemon starts the Perish Song effect for it and the attacker."],["Pickpocket","If this Pokemon has no item and is hit by a contact move, it steals the attacker's item."],["Pickup","If this Pokemon has no item, it finds one used by an adjacent Pokemon this turn."],["Pixilate","This Pokemon's Normal-type moves become Fairy type and have 1.2× power."],["Plus","If an active ally has this Ability or the Minus Ability, this Pokemon's Sp. Atk is 1.5×."],["Poison Heal","This Pokemon is healed by 1/8 of its max HP each turn when poisoned; no HP loss."],["Poison Point","30% chance a Pokemon making contact with this Pokemon will be poisoned."],["Poison Puppeteer","Pecharunt: If this Pokemon poisons a target, the target also becomes confused."],["Poison Touch","This Pokemon's contact moves have a 30% chance of poisoning."],["Power Construct","If Zygarde 10%/50%, changes to Complete if at 1/2 max HP or less at end of turn."],["Power of Alchemy","This Pokemon copies the Ability of an ally that faints."],["Power Spot","This Pokemon's allies have the power of their moves multiplied by 1.3."],["Prankster","This Pokemon's Status moves have priority raised by 1, but Dark types are immune."],["Pressure","If this Pokemon is the target of a foe's move, that move loses one additional PP."],["Primordial Sea","On switch-in, heavy rain begins until this Ability is not active in battle."],["Prism Armor","This Pokemon receives 3/4 damage from supereffective attacks."],["Propeller Tail","This Pokemon's moves cannot be redirected to a different target by any effect."],["Protean","This Pokemon's type changes to the type of the move it is using. Once per switch-in."],["Protosynthesis","Sun active or Booster Energy used: highest stat is 1.3×, or 1.5× if Speed."],["Psychic Surge","On switch-in, this Pokemon summons Psychic Terrain."],["Punk Rock","This Pokemon receives 1/2 damage from sound moves. Its own have 1.3× power."],["Pure Power","This Pokemon's Attack is doubled."],["Purifying Salt","Ghost damage to this Pokemon dealt with a halved offensive stat; can't be statused."],["Quark Drive","Electric Terrain active or Booster Energy used: highest stat is 1.3×, or 1.5× if Speed."],["Queenly Majesty","This Pokemon and its allies are protected from opposing priority moves."],["Quick Draw","This Pokemon has a 30% chance to move first in its priority bracket with attacking moves."],["Quick Feet","If this Pokemon is statused, its Speed is 1.5×; ignores Speed drop from paralysis."],["Rain Dish","If Rain is active, this Pokemon heals 1/16 of its max HP each turn."],["Rattled","Speed is raised 1 stage if hit by a Bug-, Dark-, or Ghost-type attack, or Intimidated."],["Receiver","This Pokemon copies the Ability of an ally that faints."],["Reckless","This Pokemon's attacks with recoil or crash damage have 1.2× power; not Struggle."],["Refrigerate","This Pokemon's Normal-type moves become Ice type and have 1.2× power."],["Regenerator","This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out."],["Ripen","When this Pokemon eats certain Berries, the effects are doubled."],["Rivalry","This Pokemon's attacks do 1.25× on same gender targets; 0.75× on opposite gender."],["RKS System","If this Pokemon is a Silvally, its type changes to match its held Memory."],["Rock Head","This Pokemon does not take recoil damage besides Struggle/Life Orb/crash damage."],["Rocky Payload","This Pokemon's offensive stat is multiplied by 1.5 while using a Rock-type attack."],["Rough Skin","Pokemon making contact with this Pokemon lose 1/8 of their max HP."],["Run Away","No competitive use."],["Sand Force","This Pokemon's Ground/Rock/Steel attacks do 1.3× in Sandstorm; immunity to it."],["Sand Rush","If Sandstorm is active, this Pokemon's Speed is doubled; immunity to Sandstorm."],["Sand Spit","When this Pokemon is hit by an attack, the effect of Sandstorm begins."],["Sand Stream","On switch-in, this Pokemon summons Sandstorm."],["Sand Veil","If Sandstorm is active, this Pokemon's evasiveness is 1.25×; immunity to Sandstorm."],["Sap Sipper","This Pokemon's Attack is raised 1 stage if hit by a Grass move; Grass immunity."],["Schooling","If user is Wishiwashi, changes to School Form if it has > 1/4 max HP, else Solo Form."],["Scrappy","Fighting, Normal moves hit Ghost. Immune to Intimidate."],["Screen Cleaner","On switch-in, the effects of Aurora Veil, Light Screen, and Reflect end for both sides."],["Seed Sower","When this Pokemon is hit by an attack, the effect of Grassy Terrain begins."],["Serene Grace","This Pokemon's moves have their secondary effect chance doubled."],["Shadow Shield","If this Pokemon is at full HP, damage taken from attacks is halved."],["Shadow Tag","Prevents foes from choosing to switch unless they also have this Ability."],["Sharpness","This Pokemon's slicing moves have their power multiplied by 1.5."],["Shed Skin","This Pokemon has a 33% chance to have its status cured at the end of each turn."],["Sheer Force","This Pokemon's attacks with secondary effects have 1.3× power; nullifies the effects."],["Shell Armor","This Pokemon cannot be struck by a critical hit."],["Shield Dust","This Pokemon is not affected by the secondary effect of another Pokemon's attack."],["Shields Down","If Minior, switch-in/end of turn it changes to Core at 1/2 max HP or less, else Meteor."],["Simple","When one of this Pokemon's stat stages is raised or lowered, the amount is doubled."],["Skill Link","This Pokemon's multi-hit attacks always hit the maximum number of times."],["Slow Start","On switch-in, this Pokemon's Attack and Speed are halved for 5 turns."],["Slush Rush","If Snow is active, this Pokemon's Speed is doubled."],["Sniper","If this Pokemon strikes with a critical hit, the damage is multiplied by 1.5."],["Snow Cloak","If Snow is active, this Pokemon's evasiveness is 1.25×."],["Snow Warning","On switch-in, this Pokemon summons Snow."],["Solar Power","If Sun is active, this Pokemon's Sp. Atk is 1.5×; loses 1/8 max HP per turn."],["Solid Rock","This Pokemon receives 3/4 damage from supereffective attacks."],["Soul-Heart","This Pokemon's Special Attack is raised by 1 stage when another Pokemon faints."],["Soundproof","This Pokemon is immune to sound-based moves, unless it used the move."],["Speed Boost","This Pokemon's Speed is raised 1 stage at the end of each full turn on the field."],["Stakeout","This Pokemon's offensive stat is doubled against a target that switched in this turn."],["Stall","This Pokemon moves last among Pokemon using the same or greater priority moves."],["Stalwart","This Pokemon's moves cannot be redirected to a different target by any effect."],["Stamina","This Pokemon's Defense is raised by 1 stage after it is damaged by a move."],["Stance Change","If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield."],["Static","30% chance a Pokemon making contact with this Pokemon will be paralyzed."],["Steadfast","If this Pokemon flinches, its Speed is raised by 1 stage."],["Steam Engine","This Pokemon's Speed is raised by 6 stages after it is damaged by Fire/Water moves."],["Steelworker","This Pokemon's offensive stat is multiplied by 1.5 while using a Steel-type attack."],["Steely Spirit","This Pokemon and its allies' Steel-type moves have their power multiplied by 1.5."],["Stench","This Pokemon's attacks without a chance to flinch gain a 10% chance to flinch."],["Sticky Hold","This Pokemon cannot lose its held item due to another Pokemon's Ability or attack."],["Storm Drain","This Pokemon draws Water moves to itself to raise Sp. Atk by 1; Water immunity."],["Strong Jaw","This Pokemon's bite-based attacks have 1.5× power. Bug Bite is not boosted."],["Sturdy","If this Pokemon is at full HP, it survives one hit with at least 1 HP. Immune to OHKO."],["Suction Cups","This Pokemon cannot be forced to switch out by another Pokemon's attack or item."],["Super Luck","This Pokemon's critical hit ratio is raised by 1 stage."],["Supersweet Syrup","On switch-in, this Pokemon lowers the evasiveness of opponents 1 stage. Once per battle."],["Supreme Overlord","This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies."],["Surge Surfer","If Electric Terrain is active, this Pokemon's Speed is doubled."],["Swarm","At 1/3 or less of its max HP, this Pokemon's offensive stat is 1.5× with Bug attacks."],["Sweet Veil","This Pokemon and its allies cannot fall asleep; those already asleep do not wake up."],["Swift Swim","If Rain is active, this Pokemon's Speed is doubled."],["Sword of Ruin","Active Pokemon without this Ability have their Defense multiplied by 0.75."],["Symbiosis","If an ally uses its item, this Pokemon gives its item to that ally immediately."],["Synchronize","If another Pokemon burns/poisons/paralyzes this Pokemon, it also gets that status."],["Tablets of Ruin","Active Pokemon without this Ability have their Attack multiplied by 0.75."],["Tangled Feet","This Pokemon's evasiveness is doubled as long as it is confused."],["Tangling Hair","Pokemon making contact with this Pokemon have their Speed lowered by 1 stage."],["Technician","This Pokemon's moves of 60 power or less have 1.5× power, including Struggle."],["Telepathy","This Pokemon does not take damage from attacks made by its allies."],["Teraform Zero","Terapagos: Terastallizing ends the effects of weather and terrain. Once per battle."],["Tera Shell","Terapagos: If full HP, attacks taken have 0.5× effectiveness unless naturally immune."],["Tera Shift","If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."],["Teravolt","This Pokemon's moves and their effects ignore the Abilities of other Pokemon."],["Thermal Exchange","This Pokemon's Attack is raised by 1 when damaged by Fire moves; can't be burned."],["Thick Fat","Fire-/Ice-type moves against this Pokemon deal damage with a halved offensive stat."],["Tinted Lens","This Pokemon's attacks that are not very effective on a target deal double damage."],["Torrent","At 1/3 or less of its max HP, this Pokemon's offensive stat is 1.5× with Water attacks."],["Tough Claws","This Pokemon's contact moves have their power multiplied by 1.3."],["Toxic Boost","While this Pokemon is poisoned, its physical attacks have 1.5× power."],["Toxic Chain","This Pokemon's attacks have a 30% chance of badly poisoning."],["Toxic Debris","If this Pokemon is hit by a physical attack, Toxic Spikes are set on the opposing side."],["Trace","On switch-in, or when it can, this Pokemon copies a random adjacent foe's Ability."],["Transistor","This Pokemon's offensive stat is multiplied by 1.3 while using an Electric-type attack."],["Triage","This Pokemon's healing moves have their priority increased by 3."],["Truant","This Pokemon skips every other turn instead of using a move."],["Turboblaze","This Pokemon's moves and their effects ignore the Abilities of other Pokemon."],["Unaware","This Pokemon ignores other Pokemon's stat stages when taking or doing damage."],["Unburden","Speed is doubled on held item loss; boost is lost if it switches, gets new item/Ability."],["Unnerve","While this Pokemon is active, it prevents opposing Pokemon from using their Berries."],["Unseen Fist","This Pokemon's contact moves ignore the target's protection, except Max Guard."],["Vessel of Ruin","Active Pokemon without this Ability have their Special Attack multiplied by 0.75."],["Victory Star","This Pokemon and its allies' moves have their accuracy multiplied by 1.1."],["Vital Spirit","This Pokemon cannot fall asleep. Gaining this Ability while asleep cures it."],["Volt Absorb","This Pokemon heals 1/4 of its max HP when hit by Electric moves; Electric immunity."],["Wandering Spirit","Pokemon making contact with this Pokemon have their Ability swapped with this one."],["Water Absorb","This Pokemon heals 1/4 of its max HP when hit by Water moves; Water immunity."],["Water Bubble","This Pokemon's Water power is 2×; it can't be burned; Fire power against it is halved."],["Water Compaction","This Pokemon's Defense is raised 2 stages after it is damaged by a Water-type move."],["Water Veil","This Pokemon cannot be burned. Gaining this Ability while burned cures it."],["Weak Armor","If a physical attack hits this Pokemon, Defense is lowered by 1, Speed is raised by 2."],["Well-Baked Body","This Pokemon's Defense is raised 2 stages if hit by a Fire move; Fire immunity."],["White Smoke","Prevents other Pokemon from lowering this Pokemon's stat stages."],["Wimp Out","This Pokemon switches out when it reaches 1/2 or less of its maximum HP."],["Wind Power","This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."],["Wind Rider","Attack raised by 1 if hit by a wind move or Tailwind begins. Wind move immunity."],["Wonder Guard","This Pokemon can only be damaged by supereffective moves and indirect damage."],["Wonder Skin","Status moves with accuracy checks are 50% accurate when used on this Pokemon."],["Zen Mode","If Darmanitan, at end of turn changes Mode to Standard if > 1/2 max HP, else Zen."],["Zero to Hero","If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."]];
+// Sprite file number for each entry in MONS (same order): sprites/<n>.gif and sprites/shiny/<n>.gif
+const SPRITE_IDS = [1,2,3,4,5,6,7,8,9,23,24,25,26,10100,27,10101,28,10102,35,36,37,10103,38,10104,39,40,43,44,45,48,49,50,10105,51,10106,52,10107,10161,53,10108,54,55,56,57,58,10229,59,10230,60,61,62,69,70,71,72,73,74,10109,75,10110,76,10111,79,10164,80,10165,81,82,84,85,86,87,88,10112,89,10113,90,91,92,93,94,96,97,100,10231,101,10232,102,103,10114,106,107,109,110,10167,111,112,113,116,117,123,125,126,128,10250,10251,10252,129,130,131,132,133,134,135,136,137,143,144,10169,145,10170,146,10171,147,148,149,150,151,152,153,155,156,157,10233,158,159,160,161,162,163,164,167,168,170,171,172,173,174,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,10253,195,196,197,198,199,10172,200,203,204,205,206,207,209,210,211,10234,212,214,215,10235,216,217,218,219,220,221,225,227,228,229,230,231,232,233,234,235,236,237,239,240,242,243,244,245,246,247,248,249,250,252,253,254,255,256,257,258,259,260,261,262,270,271,272,273,274,275,278,279,280,281,282,283,284,285,286,287,288,289,296,297,298,299,302,307,308,311,312,313,314,316,317,322,323,324,325,326,328,329,330,331,332,333,334,335,336,339,340,341,342,349,350,353,354,355,356,357,358,361,362,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,10001,10002,10003,387,388,389,390,391,392,393,394,395,396,397,398,401,402,403,404,405,408,409,410,411,415,416,417,418,419,422,423,424,425,426,429,430,433,434,435,436,437,438,440,442,443,444,445,446,447,448,449,450,453,454,456,457,459,460,461,462,464,466,467,469,470,471,472,473,474,475,476,477,478,479,10008,10009,10010,10011,10012,480,481,482,483,10245,484,10246,485,486,487,10007,488,489,490,491,492,10006,493,495,496,497,498,499,500,501,502,503,10236,522,523,529,530,532,533,534,540,541,542,546,547,548,549,10237,550,10247,551,552,553,559,560,570,10238,571,10239,572,573,574,575,576,577,578,579,580,581,585,586,590,591,594,595,596,602,603,604,607,608,609,610,611,612,613,614,615,619,620,622,623,624,625,627,628,10240,629,630,633,634,635,636,637,638,639,640,641,10019,642,10020,643,644,645,10021,646,10022,10023,647,648,650,651,652,653,654,655,656,657,658,661,662,663,664,665,666,667,668,669,670,671,672,673,677,678,686,687,690,691,692,693,700,701,702,703,704,705,10241,706,10242,707,708,709,712,713,10243,714,715,719,720,10086,721,722,723,724,10244,725,726,727,728,729,730,731,732,733,734,735,736,737,738,739,740,741,10123,10124,10125,742,743,744,745,10126,10152,747,748,749,750,751,752,753,754,757,758,761,762,763,764,765,766,769,770,774,775,778,779,782,783,784,789,790,791,792,800,10155,10156,801,810,811,812,813,814,815,816,817,818,819,820,821,822,823,833,834,837,838,839,840,841,842,843,844,845,846,847,848,849,10184,854,855,856,857,858,859,860,861,863,868,869,870,871,872,873,874,875,876,877,878,879,884,885,886,887,888,889,890,891,892,10191,893,894,895,896,897,898,10193,10194,899,900,901,10272,902,903,904,905,10249,906,907,908,909,910,911,912,913,914,915,916,917,918,919,920,921,922,923,924,925,926,927,928,929,930,931,932,933,934,935,936,937,938,939,940,941,942,943,944,945,946,947,948,949,950,951,952,953,954,955,956,957,958,959,960,961,962,963,964,965,966,967,968,969,970,971,972,973,974,975,976,977,978,979,980,981,982,983,984,985,986,987,988,989,990,991,992,993,994,995,996,997,998,999,1000,1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012,1013,1014,1015,1016,1017,10273,10274,10275,1018,1019,1020,1021,1022,1023,1024,1025];
+const SHINY_CHANCE = 0.05;
+const TYPES = ['Normal','Fire','Water','Electric','Grass','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy','Stellar'];
+const TCOL = ['#A8A878','#F08030','#6890F0','#F8D030','#78C850','#98D8D8','#C03028','#A040A0','#E0C068','#A890F0','#F85888','#A8B820','#B8A038','#705898','#7038F8','#705848','#B8B8D0','#EE99AC','#40B5A5'];
+
+/*LOGIC*/
+function xmur3(s) {
+  let h = 1779033703 ^ s.length;
+  for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return function () { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return (h ^= h >>> 16) >>> 0; };
+}
+function sfc32(a, b, c, d) {
+  return function () {
+    a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0;
+    let t = (a + b) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (c << 21) | (c >>> 11);
+    d = (d + 1) | 0; t = (t + d) | 0; c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  };
+}
+function makeRng(str) { const s = xmur3(str); const r = sfc32(s(), s(), s(), s()); for (let i = 0; i < 15; i++) r(); return r; }
+function draw(n, total, rand) {
+  const idx = Array.from({ length: total }, (_, i) => i);
+  for (let i = 0; i < n; i++) { const j = i + Math.floor(rand() * (total - i)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+  return idx.slice(0, n);
+}
+function rollSeed(seed) {
+  const pm = draw(42, MONS.length, makeRng(seed + '|mon'));
+  const pa = draw(42, ABS.length, makeRng(seed + '|abi'));
+  const split = (arr, off) => Array.from({ length: 7 }, (_, s) => arr.slice(off + s * 3, off + s * 3 + 3));
+  // Separate RNG so the seed still gives the same Pokémon and abilities, and both screens agree on shinies.
+  const sr = makeRng(seed + '|shiny');
+  const sh = Array.from({ length: 42 }, () => sr() < SHINY_CHANCE);
+  return { a: { mons: split(pm, 0), abs: split(pa, 0), shiny: split(sh, 0) }, b: { mons: split(pm, 21), abs: split(pa, 21), shiny: split(sh, 21) } };
+}
+function normSeed(s) { return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+/*END*/
+
+(function () {
+  const $ = (s) => document.querySelector(s);
+  function el(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) for (const k in props) {
+      const v = props[k];
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(c)); }
+    return e;
+  }
+  function icon(id) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+    const u = document.createElementNS(ns, 'use'); u.setAttribute('href', '#i-' + id); s.append(u); return s;
+  }
+  const POOL = (xmur3(MONS.map((m) => m[0]).join('|') + '#' + ABS.map((a) => a[0]).join('|'))() >>> 0).toString(16).padStart(8, '0').slice(0, 4);
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const S = { seed: '', player: 'a', data: null, m: [], a: [], as: [], hide: false, showOpp: false, token: 0 };
+  const rows = [];
+  let hashSelf = false;
+
+  function randomSeed() {
+    const A = ['ember','tide','moss','volt','frost','dusk','gale','stone','sprout','haze','coral','amber'];
+    const B = ['fang','wing','shell','claw','tail','horn','scale','fin','spore','crest','mane','talon'];
+    const p = (l) => l[Math.floor(Math.random() * l.length)];
+    return p(A) + '-' + p(B) + '-' + (10 + Math.floor(Math.random() * 90));
+  }
+  const other = () => (S.player === 'a' ? 'b' : 'a');
+  const key = () => 'seeddraft:' + S.seed + ':' + S.player;
+  function save() { try { localStorage.setItem(key(), JSON.stringify({ m: S.m, a: S.a, as: S.as })); } catch (e) {} }
+  function load() {
+    S.m = Array(7).fill(null); S.a = Array(7).fill(null); S.as = Array(7).fill(null);
+    try {
+      const o = JSON.parse(localStorage.getItem(key()) || 'null');
+      const ok = (arr, max) => Array.isArray(arr) && arr.length === 7 && arr.every((v) => v === null || (Number.isInteger(v) && v >= -1 && v < max));
+      if (o && ok(o.m, 3) && ok(o.a, 3) && ok(o.as, 7)) { S.m = o.m; S.a = o.a; S.as = o.as; }
+    } catch (e) {}
+    for (let s = 0; s < 7; s++) if (S.as[s] !== null && (S.m[s] === null || S.m[s] < 0 || S.a[S.as[s]] === null || S.a[S.as[s]] < 0)) S.as[s] = null;
+  }
+  let toastT;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+  function copy(text, msg, fallbackNode) {
+    const fb = () => { if (fallbackNode) { fallbackNode.hidden = false; fallbackNode.value = text; fallbackNode.focus(); fallbackNode.select(); } toast('Select the text and copy it'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(msg), fb); else fb();
+  }
+
+  /* ---------- sprites ---------- */
+  function sprite(i, shiny, cls) {
+    const id = SPRITE_IDS[i];
+    const img = el('img', { class: cls, alt: (shiny ? 'Shiny ' : '') + MONS[i][0], decoding: 'async' });
+    let triedNormal = !shiny;
+    img.addEventListener('error', () => {
+      if (!triedNormal) { triedNormal = true; img.src = 'sprites/' + id + '.gif'; }
+      else img.style.visibility = 'hidden';
+    });
+    img.src = 'sprites/' + (shiny ? 'shiny/' : '') + id + '.gif';
+    return img;
+  }
+  const shinyTag = () => el('span', { class: 'shiny-tag', text: '★ Shiny' });
+
+  /* ---------- cards ---------- */
+  function monCard(i, s, k) {
+    const m = MONS[i], shiny = S.data[S.player].shiny[s][k];
+    const types = el('span', { class: 'types' });
+    m[1].forEach((t) => { const d = el('i', { class: 'dot' }); d.style.background = TCOL[t]; types.append(el('span', { class: 'ty' }, d, TYPES[t])); });
+    return el('button', { type: 'button', class: 'card', 'aria-pressed': String(S.m[s] === k), 'data-kind': 'm', 'data-s': s, 'data-k': k, onclick: () => choose('m', s, k) },
+      el('span', { class: 'art' }, sprite(i, shiny, 'spr')), el('span', { class: 'name', text: m[0] }), shiny && shinyTag(), types, el('span', { class: 'bst', text: 'BST ' + m[2] }), el('span', { class: 'tick' }, icon('check')));
+  }
+  function abCard(i, s, k) {
+    const a = ABS[i];
+    return el('button', { type: 'button', class: 'card', 'aria-pressed': String(S.a[s] === k), 'data-kind': 'a', 'data-s': s, 'data-k': k, onclick: () => choose('a', s, k) },
+      el('span', { class: 'name', text: a[0] }), el('span', { class: 'desc', text: a[1] }), el('span', { class: 'tick' }, icon('check')));
+  }
+  function setRow(n, cards, cls, i) {
+    const kind = cls === 'abil' ? 'a' : 'm';
+    const opts = el('div', { class: 'opts ' + cls }, cards);
+    if (n < 6) opts.append(el('button', { type: 'button', class: 'skip-btn', hidden: true, onclick: () => skip(kind, n) }, 'Skip this set and use set 7 instead'), el('span', { class: 'skip-tag', hidden: true, text: 'Skipped' }));
+    const r = el('div', { class: 'set in', 'data-n': n, role: 'group', 'aria-label': (cls === 'abil' ? 'Ability set ' : 'Pokémon set ') + (n + 1) }, el('span', { class: 'set-n', text: n + 1 }), opts);
+    r.style.setProperty('--i', i); return r;
+  }
+  function skeletonSets() { return Array.from({ length: 7 }, (_, n) => el('div', { class: 'set' }, el('span', { class: 'set-n', text: n + 1 }), el('div', { class: 'opts' }, [0, 1, 2].map(() => el('div', { class: 'skel' }))))); }
+
+  /* ---------- state changes ---------- */
+  function choose(kind, s, k) {
+    const arr = S[kind];
+    if (arr[s] !== null) return;
+    arr[s] = k;
+    save(); sync(true);
+  }
+  function skip(kind, s) {
+    const arr = S[kind];
+    if (s > 5 || arr[s] !== null || arr.includes(-1)) return;
+    arr[s] = -1;
+    save(); sync(true);
+  }
+  const pickedSets = () => S.m.map((v, i) => (v !== null && v >= 0 ? i : -1)).filter((i) => i >= 0);
+  const countPicks = (arr) => arr.filter((v) => v !== null && v >= 0).length;
+  function applyVisibility(scroll) {
+    [['m', '#mons'], ['a', '#abils']].forEach(([kind, sel]) => {
+      const arr = S[kind], skipUsed = arr.includes(-1), fn = arr.indexOf(null), last = fn === -1 ? 6 : fn;
+      document.querySelectorAll(sel + ' .set[data-n]').forEach((row) => {
+        const n = +row.dataset.n;
+        let show = n <= last || arr[n] !== null;
+        if (n === 6 && !skipUsed && arr[6] === null) show = false;
+        if (show && row.hidden) {
+          row.hidden = false; row.classList.remove('in'); void row.offsetWidth; row.style.setProperty('--i', 0); row.classList.add('in');
+          if (scroll) row.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        } else if (!show) row.hidden = true;
+        const btn = row.querySelector('.skip-btn'), tag = row.querySelector('.skip-tag');
+        if (btn) { btn.hidden = !(n === fn && !skipUsed); tag.hidden = arr[n] !== -1; }
+      });
+    });
+  }
+  function sync(scroll) {
+    document.querySelectorAll('.card[data-kind]').forEach((c) => {
+      const v = S[c.dataset.kind][+c.dataset.s];
+      c.setAttribute('aria-pressed', String(v === +c.dataset.k));
+      c.disabled = v !== null;
+    });
+    $('#cMons').innerHTML = '<b>' + countPicks(S.m) + '</b> of 6 picked';
+    $('#cAbs').innerHTML = '<b>' + countPicks(S.a) + '</b> of 6 picked';
+    syncTeam(); applyVisibility(scroll); renderOpp();
+  }
+  function buildTeam() {
+    rows.length = 0; const box = $('#team'); box.replaceChildren();
+    for (let r = 0; r < 6; r++) {
+      const name = el('div', { class: 't-name' }), types = el('div', { class: 't-types' });
+      const sel = el('select', { 'aria-label': 'Ability for Pokémon ' + (r + 1) });
+      sel.addEventListener('change', () => { const s = pickedSets()[r]; if (s === undefined) return; S.as[s] = sel.value === '' ? null : +sel.value; save(); syncTeam(); });
+      const art = el('span', { class: 't-art' });
+      const root = el('div', { class: 'trow empty' }, el('span', { class: 'set-n', text: r + 1 }), el('div', { class: 't-mon' }, art, el('div', null, name, types)), sel);
+      rows.push({ root, art, name, types, sel }); box.append(root);
+    }
+  }
+  function syncTeam() {
+    if (!S.data) return;
+    const mine = S.data[S.player], ps = pickedSets();
+    rows.forEach((r, ri) => {
+      const s = ps[ri];
+      r.sel.replaceChildren(el('option', { value: '', text: s === undefined ? '—' : 'Choose ability' }));
+      if (s === undefined) { r.root.classList.add('empty'); r.name.textContent = 'Not picked'; r.art.replaceChildren(); r.types.replaceChildren(); r.sel.disabled = true; return; }
+      const mi = mine.mons[s][S.m[s]], shiny = mine.shiny[s][S.m[s]], m = MONS[mi];
+      r.art.replaceChildren(sprite(mi, shiny, 'mini'));
+      r.root.classList.remove('empty'); r.name.textContent = (shiny ? '★ ' : '') + m[0]; r.types.replaceChildren(...m[1].map((t) => { const d = el('i', { class: 'dot' }); d.style.background = TCOL[t]; return el('span', { class: 'ty' }, d, TYPES[t]); }));
+      r.sel.disabled = false;
+      const used = new Set(S.as.filter((v, i) => v !== null && i !== s));
+      for (let t = 0; t < 7; t++) if (S.a[t] !== null && S.a[t] >= 0 && !used.has(t)) r.sel.append(el('option', { value: t, text: ABS[mine.abs[t][S.a[t]]][0] }));
+      r.sel.value = S.as[s] === null ? '' : String(S.as[s]);
+    });
+    const np = ps.length, na = countPicks(S.a), nas = ps.filter((s) => S.as[s] !== null).length;
+    let msg;
+    if (np < 6 || na < 6) msg = np + ' of 6 Pokémon and ' + na + ' of 6 abilities picked.';
+    else if (nas < 6) msg = 'Assign ' + (6 - nas) + ' more ' + (6 - nas === 1 ? 'ability' : 'abilities') + '.';
+    else msg = 'Team ready.';
+    $('#status').textContent = msg;
+    const ready = np === 6 && nas === 6;
+    const b = $('#copyTeam'); b.disabled = !ready; b.classList.toggle('primary', ready);
+  }
+  function teamText() {
+    const mine = S.data[S.player];
+    return pickedSets().map((s) => MONS[mine.mons[s][S.m[s]]][0] + '\nAbility: ' + ABS[mine.abs[S.as[s]][S.a[S.as[s]]]][0] + (mine.shiny[s][S.m[s]] ? '\nShiny: Yes' : '')).join('\n\n') + '\n';
+  }
+
+  /* ---------- render ---------- */
+  function renderOpp() {
+    const o = S.data[other()], who = 'Player ' + other().toUpperCase();
+    $('#hOpp').textContent = who + "'s options";
+    const done = countPicks(S.m) === 6 && countPicks(S.a) === 6;
+    if (!done || !S.showOpp) {
+      $('#opp').replaceChildren(
+        el('p', { class: 'status', text: done ? 'Your picks are done. You can look now.' : 'Hidden until you pick all 6 Pokémon and all 6 abilities.' }),
+        el('button', { type: 'button', class: done ? 'btn primary opp-btn' : 'btn opp-btn', disabled: !done, onclick: () => { S.showOpp = true; renderOpp(); } }, 'Show ' + who + "'s options"));
+      return;
+    }
+    const grp = (title, sets, f, cls) => el('div', { class: 'opp-group' }, el('h3', { class: 'opp-sub', text: title }),
+      sets.map((set, n) => { const l = el('div', { class: 'oline in', role: 'group', 'aria-label': title + ' set ' + (n + 1) }, el('span', { class: 'set-n', text: n + 1 }), el('div', { class: 'onames ' + cls }, set.map((i, k) => f(i, n, k)))); l.style.setProperty('--i', n); return l; }));
+    $('#opp').replaceChildren(grp('Pokémon', o.mons, (i, n, k) => el('span', { class: 'omon' }, sprite(i, o.shiny[n][k], 'mini'), (o.shiny[n][k] ? '★ ' : '') + MONS[i][0]), 'mons'), grp('Abilities', o.abs, (i) => el('span', { text: ABS[i][0] }), ''));
+  }
+  function renderBoards() {
+    const mine = S.data[S.player];
+    $('#mons').replaceChildren(...mine.mons.map((set, n) => setRow(n, set.map((i, k) => monCard(i, n, k)), 'mon', n)));
+    $('#abils').replaceChildren(...mine.abs.map((set, n) => setRow(n, set.map((i, k) => abCard(i, n, k)), 'abil', n)));
+    buildTeam(); sync();
+  }
+  function start(seed, player, animate) {
+    S.seed = seed; S.player = player; S.data = rollSeed(seed); S.showOpp = false; load();
+    $('#seed').value = seed; $('#pl' + player.toUpperCase()).checked = true;
+    try { hashSelf = true; location.hash = seed + '--' + player; setTimeout(() => (hashSelf = false), 0); } catch (e) {}
+    const token = ++S.token;
+    if (animate && !reduce) {
+      $('#mons').replaceChildren(...skeletonSets()); $('#abils').replaceChildren(...skeletonSets());
+      $('#opp').replaceChildren(el('div', { class: 'board' }, Array.from({ length: 8 }, () => el('div', { class: 'skel skel-line' }))));
+      $('#hOpp').textContent = 'Player ' + other().toUpperCase() + "'s options";
+      rows.forEach((r) => { r.sel.disabled = true; });
+      setTimeout(() => { if (token === S.token) renderBoards(); }, 450);
+    } else renderBoards();
+  }
+  function fromHash() {
+    const h = decodeURIComponent((location.hash || '').slice(1)).toLowerCase();
+    if (!h) return null;
+    const p = h.split('--'); const seed = normSeed(p[0]);
+    return seed ? { seed, player: p[1] === 'b' ? 'b' : 'a' } : null;
+  }
+
+  /* ---------- wiring ---------- */
+  $('#seedForm').addEventListener('submit', (e) => { e.preventDefault(); const s = normSeed($('#seed').value) || randomSeed(); start(s, S.player, true); });
+  $('#rand').addEventListener('click', () => start(randomSeed(), S.player, true));
+  $('#copySeed').addEventListener('click', () => copy(S.seed, 'Seed copied', $('#seed')));
+  document.querySelectorAll('input[name=pl]').forEach((r) => r.addEventListener('change', () => { if (r.checked && r.value !== S.player) start(S.seed, r.value, true); }));
+  $('#copyTeam').addEventListener('click', () => copy(teamText(), 'Team copied in Showdown format', $('#exportBox')));
+  $('#hide').addEventListener('click', () => {
+    S.hide = !S.hide; document.body.classList.toggle('masked', S.hide);
+    const b = $('#hide'); b.setAttribute('aria-pressed', String(S.hide));
+    b.querySelector('span').textContent = S.hide ? 'Show picks' : 'Hide picks';
+    b.querySelector('use').setAttribute('href', S.hide ? '#i-eye' : '#i-eye-off');
+  });
+  window.addEventListener('hashchange', () => { if (hashSelf) return; const h = fromHash(); if (h && (h.seed !== S.seed || h.player !== S.player)) start(h.seed, h.player, true); });
+  $('#foot').innerHTML = 'Gen 9 pool of ' + MONS.length + ' Pokémon and ' + ABS.length + ' abilities. Pool check <span class="mono">' + POOL + '</span>. If your pool checks differ, your seeds will too.';
+
+  const h0 = fromHash();
+  start(h0 ? h0.seed : randomSeed(), h0 ? h0.player : 'a', true);
+})();
+</script>
+
+</body></html>
